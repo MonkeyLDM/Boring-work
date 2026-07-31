@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>The Boring Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --paper: #F2EAD8;
+    --folder: #CBA968;
+    --folder-dark: #A8853F;
+    --ink: #2B2A25;
+    --graphite: #6B6558;
+    --stamp: #A23B2C;
+    --line: #C7BA98;
+    --card: #FBF7EC;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    background: var(--paper);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px);
+    background-size: 100% 32px;
+    color: var(--ink);
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 0 64px;
+  }
+
+  .tab-bar {
+    display: flex;
+    gap: 8px;
+    padding: 24px 24px 0;
+  }
+  .tab {
+    background: var(--folder);
+    color: #3A2E10;
+    font-family: 'Courier Prime', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    padding: 6px 14px 8px;
+    border-radius: 6px 6px 0 0;
+    text-transform: uppercase;
+  }
+
+  .folder {
+    background: var(--card);
+    border: 1px solid var(--folder-dark);
+    border-radius: 2px 10px 10px 10px;
+    padding: 36px 32px 32px;
+    box-shadow: 3px 4px 0 rgba(43,42,37,0.08);
+  }
+
+  h1 {
+    font-family: 'Courier Prime', monospace;
+    font-weight: 700;
+    font-size: 30px;
+    letter-spacing: 0.02em;
+    margin: 0;
+  }
+  .case-no {
+    font-family: 'Courier Prime', monospace;
+    font-size: 12px;
+    color: var(--stamp);
+    letter-spacing: 0.08em;
+    margin: 4px 0 2px;
+  }
+  p.sub {
+    color: var(--graphite);
+    font-size: 14px;
+    margin: 10px 0 30px;
+    line-height: 1.6;
+    max-width: 46ch;
+  }
+
+  .field-group {
+    border-top: 1px dashed var(--line);
+    padding-top: 18px;
+    margin-top: 18px;
+  }
+  .field {
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-family: 'Courier Prime', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--graphite);
+    margin-bottom: 6px;
+  }
+  input[type=password], input[type=file] {
+    width: 100%;
+    padding: 9px 10px;
+    background: transparent;
+    border: none;
+    border-bottom: 1.5px solid var(--ink);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    border-radius: 0;
+  }
+  input[type=password]:focus, input[type=file]:focus {
+    outline: none;
+    border-bottom-color: var(--stamp);
+  }
+  input[type=file] { padding-left: 0; }
+
+  details summary {
+    cursor: pointer;
+    font-family: 'Courier Prime', monospace;
+    font-size: 12px;
+    color: var(--graphite);
+    letter-spacing: 0.04em;
+  }
+
+  .stamp-btn {
+    margin-top: 24px;
+    padding: 12px 24px;
+    background: transparent;
+    border: 2px solid var(--stamp);
+    color: var(--stamp);
+    font-family: 'Courier Prime', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-radius: 4px;
+    cursor: pointer;
+    transform: rotate(-1deg);
+    transition: transform 0.15s, background 0.15s, color 0.15s;
+  }
+  .stamp-btn:hover:not(:disabled) {
+    background: var(--stamp);
+    color: var(--card);
+    transform: rotate(-1deg) scale(1.03);
+  }
+  .stamp-btn:disabled {
+    border-color: var(--line);
+    color: var(--line);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .status {
+    font-family: 'Courier Prime', monospace;
+    font-size: 13px;
+    margin-top: 18px;
+    color: var(--graphite);
+  }
+  .status.error { color: var(--stamp); }
+  .status::after {
+    content: '';
+  }
+
+  .result-wrap {
+    position: relative;
+    margin-top: 28px;
+  }
+  .processed-stamp {
+    position: absolute;
+    top: -6px;
+    right: 4px;
+    border: 3px solid var(--stamp);
+    color: var(--stamp);
+    font-family: 'Courier Prime', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    padding: 4px 12px;
+    border-radius: 6px;
+    transform: rotate(8deg);
+    opacity: 0;
+    animation: stampIn 0.35s ease-out 0.1s forwards;
+  }
+  @keyframes stampIn {
+    from { opacity: 0; transform: rotate(8deg) scale(1.6); }
+    to { opacity: 0.85; transform: rotate(8deg) scale(1); }
+  }
+
+  h2.episode {
+    font-family: 'Courier Prime', monospace;
+    font-size: 17px;
+    margin: 0 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px solid var(--ink);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    text-align: left;
+    font-family: 'Courier Prime', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--graphite);
+    padding: 6px 8px;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  td {
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: rgba(203,169,104,0.12); }
+
+  .download-btn {
+    margin-top: 20px;
+    padding: 10px 20px;
+    background: var(--ink);
+    color: var(--card);
+    border: none;
+    font-family: 'Courier Prime', monospace;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .download-btn:hover { background: var(--stamp); }
+
+  .footnote {
+    margin-top: 40px;
+    font-size: 11.5px;
+    color: var(--graphite);
+    font-family: 'Courier Prime', monospace;
+    line-height: 1.6;
+    border-top: 1px dashed var(--line);
+    padding-top: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="tab-bar">
+  <div class="tab">Ep. audio</div>
+  <div class="tab">Show notes</div>
+</div>
+
+<div class="folder">
+  <div class="case-no">Form No. 0001 — Podcast Intake</div>
+  <h1>The Boring Tool</h1>
+  <p class="sub">Feed it an episode. It files the paperwork: timestamps, topics, speakers, and quotes, sorted into a spreadsheet. Nothing leaves your browser except straight to OpenAI and Anthropic.</p>
+
+  <details>
+    <summary>Field 1 &amp; 2 — API keys (kept in this browser tab only, never saved)</summary>
+    <div class="field-group">
+      <div class="field">
+        <label for="openai-key">OpenAI key, for transcription</label>
+        <input type="password" id="openai-key" placeholder="sk-..." />
+      </div>
+      <div class="field">
+        <label for="anthropic-key">Anthropic key, for filing the notes</label>
+        <input type="password" id="anthropic-key" placeholder="sk-ant-..." />
+      </div>
+    </div>
+  </details>
+
+  <div class="field-group">
+    <div class="field">
+      <label for="audio-file">Field 3 — Episode audio</label>
+      <input type="file" id="audio-file" accept="audio/*" />
+    </div>
+  </div>
+
+  <button class="stamp-btn" id="process-btn" onclick="processEpisode()">Process episode</button>
+
+  <div id="status" class="status"></div>
+
+  <div id="result" class="result-wrap" style="display:none;">
+    <div class="processed-stamp">Processed</div>
+    <h2 class="episode" id="episode-title"></h2>
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Topic</th><th>Speaker</th><th>Summary</th><th>Quote</th></tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+    <button class="download-btn" onclick="downloadSpreadsheet()">Download the paperwork (.xlsx)</button>
+  </div>
+
+  <div class="footnote">
+    No account. No login. No subscription. Just a boring tool that does one boring job well.
+  </div>
+</div>
+
+<script>
+let structuredData = null;
+
+function setStatus(msg, isError) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status' + (isError ? ' error' : '');
+}
+
+async function processEpisode() {
+  const openaiKey = document.getElementById('openai-key').value.trim();
+  const anthropicKey = document.getElementById('anthropic-key').value.trim();
+  const fileInput = document.getElementById('audio-file');
+  const file = fileInput.files[0];
+  const btn = document.getElementById('process-btn');
+
+  document.getElementById('result').style.display = 'none';
+  structuredData = null;
+
+  if (!openaiKey || !anthropicKey) {
+    setStatus('Fields 1 and 2 are required before filing.', true);
+    return;
+  }
+  if (!file) {
+    setStatus('Field 3 is required: attach an audio file.', true);
+    return;
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    setStatus('File exceeds 25MB. Trim or compress before filing.', true);
+    return;
+  }
+
+  btn.disabled = true;
+
+  try {
+    setStatus('Transcribing audio...');
+    const form = new FormData();
+    form.append('file', file);
+    form.append('model', 'whisper-1');
+    form.append('response_format', 'verbose_json');
+
+    const transcribeRes = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + openaiKey },
+      body: form
+    });
+    const transcribeData = await transcribeRes.json();
+    if (!transcribeRes.ok) throw new Error(transcribeData.error?.message || 'Transcription failed');
+
+    setStatus('Sorting topics, quotes, and timestamps...');
+    const systemPrompt = 'You are an assistant that converts raw podcast transcripts into structured show notes. Respond ONLY with valid JSON, no preamble, no markdown fences, in this exact shape: {"episode_title": string, "segments": [{"topic": string, "timestamp": string, "speaker": string, "summary": string, "key_quote": string}]}';
+
+    const extractRes = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': anthropicKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 4000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: 'Here is the podcast transcript:\\n\\n' + transcribeData.text }]
+      })
+    });
+    const extractData = await extractRes.json();
+    if (!extractRes.ok) throw new Error(extractData.error?.message || 'Extraction failed');
+
+    const raw = extractData.content.find(c => c.type === 'text').text;
+    const cleaned = raw.replace(/```json|```/g, '').trim();
+    structuredData = JSON.parse(cleaned);
+
+    document.getElementById('episode-title').textContent = structuredData.episode_title;
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+    structuredData.segments.forEach(s => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + s.timestamp + '</td><td>' + s.topic + '</td><td>' + s.speaker + '</td><td>' + s.summary + '</td><td>' + s.key_quote + '</td>';
+      tbody.appendChild(tr);
+    });
+    document.getElementById('result').style.display = 'block';
+    setStatus('Filed successfully.');
+  } catch (err) {
+    setStatus(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function downloadSpreadsheet() {
+  if (!structuredData) return;
+  const rows = structuredData.segments.map(s => ({
+    Timestamp: s.timestamp,
+    Topic: s.topic,
+    Speaker: s.speaker,
+    Summary: s.summary,
+    'Key Quote': s.key_quote
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Show Notes');
+  const filename = (structuredData.episode_title || 'boring-tool-show-notes').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.xlsx';
+  XLSX.writeFile(wb, filename);
+}
+</script>
+
+</body>
+</html>
